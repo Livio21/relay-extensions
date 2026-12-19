@@ -17,21 +17,39 @@ class TidalSourceTest : RelaySourceContractTest() {
     override fun createFactory(): RelaySourceFactory = TidalSourceFactory()
 
     @Test
-    fun sourceDeclaresAnAccountAtApiLevelThree() {
+    fun sourceDeclaresADeviceAccountAtApiLevelFour() {
         val factory = TidalSourceFactory()
-        assertEquals(RelaySourceApi.ACCOUNT_VERSION, factory.getApiVersion())
+        assertEquals(RelaySourceApi.DEVICE_ACCOUNT_VERSION, factory.getApiVersion())
         val source = factory.createSources().single()
         source.applySettings(emptyMap())
-        val account = factory as RelaySourceAccount
-        val spec = account.getAccountSpec()
-        assertNotNull(spec)
-        assertEquals("Tidal", spec?.providerName)
-        assertEquals("https://login.tidal.com/authorize", spec?.authorizationUrl)
-        assertEquals("https://auth.tidal.com/v1/oauth2/token", spec?.tokenUrl)
-        assertTrue(spec?.clientId?.isNotBlank() == true)
-        assertTrue(spec?.scopes?.contains("playback") == true)
         assertTrue(source.getListings().any { it.id == "favorites" })
-        assertTrue(source.getSettings().any { it.id == "client-id" })
+        assertTrue(source.getSettings().none { it.id == "client-id" })
+        val spec = (factory as RelaySourceAccount).getAccountSpec()
+        if (BuildConfig.TIDAL_DEVICE_CLIENT_ID.isBlank() || BuildConfig.TIDAL_DEVICE_CLIENT_SECRET.isBlank()) {
+            assertNull(spec)
+        } else {
+            assertNotNull(spec)
+            assertTrue(spec!!.isDeviceCode)
+            assertEquals("Tidal", spec.providerName)
+            assertEquals("https://auth.tidal.com/v1/oauth2/device_authorization", spec.authorizationUrl)
+            assertEquals("https://auth.tidal.com/v1/oauth2/token", spec.tokenUrl)
+            assertTrue(spec.clientSecret.isNotBlank())
+            assertTrue(spec.scopes.contains("r_usr"))
+        }
+    }
+
+    @Test
+    fun deviceAccountSpecCarriesCredentialsAndLegacyScopes() {
+        val spec = createTidalAccountSpec("client-id", "client-secret", "", "")
+        assertNotNull(spec)
+        assertTrue(spec!!.isDeviceCode)
+        assertEquals("Tidal", spec.providerName)
+        assertEquals("https://auth.tidal.com/v1/oauth2/device_authorization", spec.authorizationUrl)
+        assertEquals("r_usr w_usr w_sub", spec.scopes)
+        assertEquals("client-secret", spec.clientSecret)
+        assertEquals("client-id", spec.refreshClientId)
+        assertEquals("client-secret", spec.refreshClientSecret)
+        assertNull(createTidalAccountSpec("", "", "", ""))
     }
 
     @Test

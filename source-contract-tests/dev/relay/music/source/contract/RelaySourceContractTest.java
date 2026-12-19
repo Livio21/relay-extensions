@@ -31,7 +31,9 @@ public abstract class RelaySourceContractTest {
         int factoryApiVersion = factory.getApiVersion();
         assertTrue(
             "Factory API must be the base or account source API level",
-            factoryApiVersion == RelaySourceApi.VERSION || factoryApiVersion == RelaySourceApi.ACCOUNT_VERSION
+            factoryApiVersion == RelaySourceApi.VERSION ||
+                factoryApiVersion == RelaySourceApi.ACCOUNT_VERSION ||
+                factoryApiVersion == RelaySourceApi.DEVICE_ACCOUNT_VERSION
         );
         List<RelaySource> sources = factory.createSources();
         assertNotNull(sources);

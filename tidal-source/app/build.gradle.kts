@@ -2,6 +2,9 @@ plugins {
     id("com.android.application")
 }
 
+fun buildConfigString(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
 android {
     namespace = "org.relay.extensions.tidal"
     compileSdk = 36
@@ -12,6 +15,36 @@ android {
         targetSdk = 36
         versionCode = providers.gradleProperty("relayVersionCode").map(String::toInt).orElse(1).get()
         versionName = providers.gradleProperty("relayVersion").orElse("0.1.0").get()
+        buildConfigField(
+            "String",
+            "TIDAL_DEVICE_CLIENT_ID",
+            buildConfigString(providers.environmentVariable("RELAY_TIDAL_DEVICE_CLIENT_ID").orElse("").get()),
+        )
+        buildConfigField(
+            "String",
+            "TIDAL_DEVICE_CLIENT_SECRET",
+            buildConfigString(providers.environmentVariable("RELAY_TIDAL_DEVICE_CLIENT_SECRET").orElse("").get()),
+        )
+        buildConfigField(
+            "String",
+            "TIDAL_REFRESH_CLIENT_ID",
+            buildConfigString(
+                providers.environmentVariable("RELAY_TIDAL_REFRESH_CLIENT_ID").orElse("").get()
+                    .ifBlank { providers.environmentVariable("RELAY_TIDAL_DEVICE_CLIENT_ID").orElse("").get() },
+            ),
+        )
+        buildConfigField(
+            "String",
+            "TIDAL_REFRESH_CLIENT_SECRET",
+            buildConfigString(
+                providers.environmentVariable("RELAY_TIDAL_REFRESH_CLIENT_SECRET").orElse("").get()
+                    .ifBlank { providers.environmentVariable("RELAY_TIDAL_DEVICE_CLIENT_SECRET").orElse("").get() },
+            ),
+        )
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     val relayKeystore = providers.gradleProperty("relayKeystoreFile")

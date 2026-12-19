@@ -49,8 +49,9 @@ return a URL Relay can play. That is normally a loopback HTTP server on `127.0.0
      factory; Relay runs OAuth 2.0 authorization-code + PKCE in the system browser, stores the
      tokens in its encrypted no-backup store, and hands the source an access token. See §3.1 and
      `docs/SOURCE_API.md`. Register the fixed redirect `relay://oauth/callback` on the provider's
-     OAuth application. A public client and client ID are required; client secrets are not
-     supported.
+     OAuth application. A public client and client ID are required; browser accounts do not
+     accept client secrets. For a provider's OAuth device-authorization flow use API level 4
+     (§3.2): Relay opens the provider's verification page and polls until the user approves.
 
 2. **Does one request return a list of *tracks*?** Endpoints that return albums/items force one
    extra request per result to find playable files, which will not fit inside Relay's 10-second
@@ -166,7 +167,7 @@ stable for the source; `title` and `artist` must be non-blank or Relay drops the
 A source that needs the user's own account can implement `RelaySourceAccount` on the source or on
 its `RelaySourceFactory`, declare `relay.source.api` 3 (and return 3 from the factory's
 `getApiVersion()`), and publish catalog `"api": {"minimum": 3, "maximum": 3}`. This is source
-API level 3; Relay supports levels 2–3 and existing level-2 sources keep loading.
+API level 3; API level 4 adds device-code sign-in. Relay supports levels 2–4 and existing level-2 sources keep loading.
 
 | Member | Contract |
 | --- | --- |
@@ -177,13 +178,29 @@ Relay performs OAuth 2.0 authorization-code + PKCE (S256), opens the system brow
 code, stores access and refresh tokens encrypted outside backups, refreshes them, and owns sign-out.
 Register `relay://oauth/callback` (`RelaySourceApi.OAUTH_REDIRECT_URI`) on the provider's OAuth
 application. Client secrets are not supported; use a public client. The client ID is configuration,
-not a secret — never embed a client secret, refresh token, or user token.
+not a secret — never embed a client secret, refresh token, or user token in a browser-account source.
 
 The account is extension-wide: implement the interface on the factory for a multi-source
 extension. An extension may declare at most one account. When an account spec is present, Relay
 labels the source as needing sign-in, hides BROWSE until connected, and skips the source in global
 search until then. Returning `null` from `getAccountSpec()` hides the account UI. Full notes and
 an example are in `docs/SOURCE_API.md` under "Browser accounts (API level 3)".
+
+### 3.2 Device-code accounts (API level 4)
+
+Return `RelaySourceAccountSpec.deviceCode(providerName, deviceAuthorizationUrl, tokenUrl,
+clientId, clientSecret, scopes)` (optionally plus a separate refresh-client ID/secret) and declare
+manifest/factory/catalog API level 4. Relay posts `client_id` + `scope` to the device
+authorization endpoint, opens the returned `verificationUriComplete` in the browser, and polls the
+token endpoint while showing `OPEN <PROVIDER> AGAIN` / `CANCEL SIGN-IN` on the source detail
+screen. It stores tokens in its encrypted no-backup store like a browser account; the pending
+record is also encrypted.
+
+A device code can use a confidential client. Inject a required client secret at build time from
+CI/user secrets rather than committing it to the repository. It is still present in the APK if
+built that way, so use only credentials you are entitled to use. Never put the secret in source
+settings, logs, backups, or the catalog. The host validates HTTPS endpoints, client IDs ≤512,
+secrets ≤1024 and scopes ≤1024, and rejects a device spec on an API-3 source.
 
 ---
 
@@ -323,9 +340,9 @@ Relay validates everything you return and disables a misbehaving source with a v
 - URLs must be HTTPS and ≤8192 chars — except an extension's own loopback streams
   (`http://127.0.0.1:<port>/...` or `http://localhost:<port>/...`, never any other host); track
   ids ≤512 chars.
-- Browser-account metadata: HTTPS authorization/token URLs, provider name ≤64 chars, client ID
-  ≤512 chars, scopes ≤1024 chars, no control characters, and at most one account per extension.
-  `RelaySourceAccount` requires source API level 3.
+- Account metadata: HTTPS authorization/token URLs, provider name ≤64 chars, client ID ≤512,
+  secrets ≤1024, scopes ≤1024, no control characters, and at most one account per extension.
+  Browser accounts require source API level 3; device-code accounts require level 4.
 - `title` and `artist` non-blank, ≤1024 chars; `durationMs` within 1 ms…24 h.
 - ≤100 tracks per page, ≤24 listings, ≤16 settings, ≤32 sources per APK.
 - Queries arrive ≤256 chars; pages 1…1000.

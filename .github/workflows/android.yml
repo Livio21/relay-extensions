@@ -32,6 +32,11 @@ jobs:
       run: chmod +x gradlew
     - name: Build with Gradle
       run: ./gradlew build
+      env:
+        RELAY_TIDAL_DEVICE_CLIENT_ID: ${{ secrets.RELAY_TIDAL_DEVICE_CLIENT_ID }}
+        RELAY_TIDAL_DEVICE_CLIENT_SECRET: ${{ secrets.RELAY_TIDAL_DEVICE_CLIENT_SECRET }}
+        RELAY_TIDAL_REFRESH_CLIENT_ID: ${{ secrets.RELAY_TIDAL_REFRESH_CLIENT_ID }}
+        RELAY_TIDAL_REFRESH_CLIENT_SECRET: ${{ secrets.RELAY_TIDAL_REFRESH_CLIENT_SECRET }}
 
     - name: Upload APKs
       uses: actions/upload-artifact@v4
@@ -102,6 +107,10 @@ jobs:
       env:
         KEYSTORE_PASSWORD: ${{ secrets.RELAY_KEYSTORE_PASSWORD }}
         KEY_PASSWORD: ${{ secrets.RELAY_KEY_PASSWORD }}
+        RELAY_TIDAL_DEVICE_CLIENT_ID: ${{ secrets.RELAY_TIDAL_DEVICE_CLIENT_ID }}
+        RELAY_TIDAL_DEVICE_CLIENT_SECRET: ${{ secrets.RELAY_TIDAL_DEVICE_CLIENT_SECRET }}
+        RELAY_TIDAL_REFRESH_CLIENT_ID: ${{ secrets.RELAY_TIDAL_REFRESH_CLIENT_ID }}
+        RELAY_TIDAL_REFRESH_CLIENT_SECRET: ${{ secrets.RELAY_TIDAL_REFRESH_CLIENT_SECRET }}
     - name: Prepare release assets
       run: |
         mkdir -p "$RUNNER_TEMP/release"

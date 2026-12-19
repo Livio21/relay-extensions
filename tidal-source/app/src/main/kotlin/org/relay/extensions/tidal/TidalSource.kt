@@ -26,17 +26,43 @@ import org.json.JSONObject
 class TidalSourceFactory : RelaySourceFactory, RelaySourceAccount {
     private val source = TidalSource()
 
-    override fun getApiVersion() = RelaySourceApi.ACCOUNT_VERSION
+    override fun getApiVersion() = RelaySourceApi.DEVICE_ACCOUNT_VERSION
     override fun createSources(): List<RelaySource> = listOf(source)
-    override fun getAccountSpec(): RelaySourceAccountSpec? = source.accountSpec()
+    override fun getAccountSpec(): RelaySourceAccountSpec? = createTidalAccountSpec(
+        BuildConfig.TIDAL_DEVICE_CLIENT_ID,
+        BuildConfig.TIDAL_DEVICE_CLIENT_SECRET,
+        BuildConfig.TIDAL_REFRESH_CLIENT_ID,
+        BuildConfig.TIDAL_REFRESH_CLIENT_SECRET,
+    )
     override fun applyAccessToken(accessToken: String?, expiresAtEpochMs: Long) {
         source.applyAccountToken(accessToken, expiresAtEpochMs)
     }
+
+}
+
+internal fun createTidalAccountSpec(
+    clientId: String,
+    clientSecret: String,
+    refreshClientId: String,
+    refreshClientSecret: String,
+): RelaySourceAccountSpec? {
+    val id = clientId.trim()
+    val secret = clientSecret.trim()
+    if (id.isEmpty() || secret.isEmpty()) return null
+    return RelaySourceAccountSpec.deviceCode(
+        "Tidal",
+        DEVICE_AUTHORIZATION_URL,
+        TOKEN_URL,
+        id,
+        secret,
+        ACCOUNT_SCOPES,
+        refreshClientId.trim().ifEmpty { id },
+        refreshClientSecret.trim().ifEmpty { secret },
+    )
 }
 
 private class TidalSource : BaseRelaySource() {
     @Volatile private var accessToken: String? = null
-    @Volatile private var clientId = DEFAULT_CLIENT_ID
     @Volatile private var countryOverride = ""
     @Volatile private var userInfo: TidalUserInfo? = null
 
@@ -49,29 +75,13 @@ private class TidalSource : BaseRelaySource() {
     )
 
     override fun getSettings(): List<RelaySourceSetting> = listOf(
-        RelaySourceSetting("client-id", "Tidal client ID", RelaySourceSetting.Type.TEXT, DEFAULT_CLIENT_ID),
         RelaySourceSetting("country", "Country code", RelaySourceSetting.Type.TEXT, ""),
     )
 
     override fun applySettings(values: Map<String, String>) {
-        val nextClientId = values["client-id"]?.trim()?.takeIf(::isUsableClientId) ?: DEFAULT_CLIENT_ID
-        if (nextClientId != clientId) userInfo = null
-        clientId = nextClientId
         val nextCountry = values["country"]?.trim()?.uppercase(Locale.ROOT)?.takeIf(::isCountryCode) ?: ""
         if (nextCountry != countryOverride) userInfo = null
         countryOverride = nextCountry
-    }
-
-    fun accountSpec(): RelaySourceAccountSpec? {
-        val id = clientId.trim()
-        if (!isUsableClientId(id)) return null
-        return RelaySourceAccountSpec(
-            "Tidal",
-            AUTHORIZATION_URL,
-            TOKEN_URL,
-            id,
-            ACCOUNT_SCOPES,
-        )
     }
 
     fun applyAccountToken(accessToken: String?, expiresAtEpochMs: Long) {
@@ -442,10 +452,9 @@ private fun String.encode(): String = URLEncoder.encode(this, StandardCharsets.U
 
 private const val API_V1 = "https://api.tidal.com/v1"
 private const val API_V2 = "https://openapi.tidal.com/v2"
-private const val AUTHORIZATION_URL = "https://login.tidal.com/authorize"
+private const val DEVICE_AUTHORIZATION_URL = "https://auth.tidal.com/v1/oauth2/device_authorization"
 private const val TOKEN_URL = "https://auth.tidal.com/v1/oauth2/token"
-private const val DEFAULT_CLIENT_ID = "mrogEdrDtXMQEVuT"
-private const val ACCOUNT_SCOPES = "user.read playback search.read collection.read"
+private const val ACCOUNT_SCOPES = "r_usr w_usr w_sub"
 private const val DEFAULT_COUNTRY = "US"
 private const val FAVORITES_LISTING = "favorites"
 private const val BTS_MIME = "application/vnd.tidal.bts"

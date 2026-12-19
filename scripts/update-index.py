@@ -26,7 +26,7 @@ NEW_EXTENSIONS = {
     "org.relay.extensions.tidal": {
         "name": "Tidal",
         "kind": "SOURCE",
-        "api": {"minimum": 3, "maximum": 3},
+        "api": {"minimum": 4, "maximum": 4},
         "permissions": ["NETWORK"],
         "androidPackageName": "org.relay.extensions.tidal",
     },
