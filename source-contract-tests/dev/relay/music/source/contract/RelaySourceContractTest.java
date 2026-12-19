@@ -1,6 +1,5 @@
 package dev.relay.music.source.contract;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -29,7 +28,11 @@ public abstract class RelaySourceContractTest {
     @Test
     public final void staticSourceContractStaysWithinHostBounds() {
         RelaySourceFactory factory = createFactory();
-        assertEquals(RelaySourceApi.VERSION, factory.getApiVersion());
+        int factoryApiVersion = factory.getApiVersion();
+        assertTrue(
+            "Factory API must be the base or account source API level",
+            factoryApiVersion == RelaySourceApi.VERSION || factoryApiVersion == RelaySourceApi.ACCOUNT_VERSION
+        );
         List<RelaySource> sources = factory.createSources();
         assertNotNull(sources);
         assertFalse(sources.isEmpty());

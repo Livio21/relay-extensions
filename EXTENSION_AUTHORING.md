@@ -15,17 +15,25 @@ answers questions about a catalogue.
 Most failed extensions fail here, not in the Kotlin. Work through this in order and stop at the
 first "no".
 
-**Sourcing policy (2026-11-17).** An extension may use any endpoint that returns playable audio:
-a documented API, the mobile/web API the official client uses, or a scraped page. Official APIs
-are usually the most stable, but "not official" is not a disqualifier and Terms-of-Service
-language is not a gate here — a source is judged by whether it returns music and keeps working.
-Practical consequences still apply: unofficial endpoints break without notice, a source that
-hammers a host gets blocked, and one that gets user accounts banned is a bad source. DRM is out of
-scope for a technical reason, not a moral one: Relay hands a plain HTTPS URL to the platform
-player and has no decryption path, so an encrypted stream cannot play regardless of the source.
+**Sourcing policy (2026-12-17).** Relay is a personal, noncommercial player, and extensions are
+for personal use. Relay supplies the extension mechanism and the signed catalogue; it does not
+audit, review, endorse, or take responsibility for what an extension connects to, how it obtains
+audio, or how it uses an account. The extension author and the user who installs it are
+responsible for the service terms, licences, and laws that apply to them.
 
-1. **How does the source get access — anonymous, key, account, or peer-to-peer?** Keys are
-   allowed, and so are user accounts, but only under these exact shapes:
+An extension may use a documented API, the mobile/web API the official client uses, a scraped
+page, the user's own account, or a DRM-protected path. Official APIs are usually the most stable,
+but official status and Terms-of-Service language are not selection gates. Practical consequences
+still apply: unofficial endpoints break without notice, a source that hammers a host gets
+blocked, and one that gets user accounts banned is a bad source.
+
+Relay has no decryption path. If the audio is encrypted, or the provider releases it only through
+its own player SDK, the extension must handle the licence, decryption, or remuxing itself and
+return a URL Relay can play. That is normally a loopback HTTP server on `127.0.0.1` (§1.5).
+
+1. **How does the source get access — anonymous, key, account, or peer-to-peer?** Any of those is
+   allowed. The API v2 host reaches user-provided values through the source's declared settings,
+   so the practical shapes today are:
 
    - **Key in settings**: the service hands out a free developer/playback key to any user, and
      **the user enters it themselves in the source's settings** (a `TEXT` setting).
@@ -33,19 +41,25 @@ player and has no decryption path, so an encrypted stream cannot play regardless
      self-hosted bridge, or a personal cloud). The user enters **their own** username and
      password (or instance URL + API key) in the source's settings. Never embed a key, secret,
      token, or default credential in the APK, repository, or catalog, never log a credential or
-     derived secret, and never ship an account of your own. A source whose credentials cannot be
-     expressed as "the user pastes their own account into settings" fails qualification.
+     derived secret, and never ship an account of your own.
    - **Peer-to-peer network**: the source speaks the network's peer protocol directly from inside
      Relay's process (see §1.5). This is allowed, but it inherits every rule here plus the P2P
      rules below.
+   - **Browser account (API level 3)**: implement `RelaySourceAccount` on the source or its
+     factory; Relay runs OAuth 2.0 authorization-code + PKCE in the system browser, stores the
+     tokens in its encrypted no-backup store, and hands the source an access token. See §3.1 and
+     `docs/SOURCE_API.md`. Register the fixed redirect `relay://oauth/callback` on the provider's
+     OAuth application. A public client and client ID are required; client secrets are not
+     supported.
 
 2. **Does one request return a list of *tracks*?** Endpoints that return albums/items force one
    extra request per result to find playable files, which will not fit inside Relay's 10-second
    search budget. If the API is item-shaped, either find a track-shaped endpoint or pick another
    source. A P2P search that fans out across peers must collect and rank within the same budget.
 3. **Is everything HTTPS?** Relay rejects `http://` for catalogues, artwork, downloads, and
-   streams — with one exception: a P2P source may serve its own transfers from
-   `http://127.0.0.1:<port>/...` (loopback only, see §1.5). No other exceptions.
+   streams — with one exception: an extension may serve audio it produces itself (P2P transfers,
+   DRM handling, remuxing) from `http://127.0.0.1:<port>/...` (loopback only, see §1.5). No other
+   exceptions.
 4. **Verify the media URL actually fetches — this is the step people skip.** Getting JSON back
    from the API proves nothing about the audio. Take a real file URL from the API response and
    fetch it from a plain client:
@@ -63,24 +77,32 @@ player and has no decryption path, so an encrypted stream cannot play regardless
      -A "<your user agent>" -H "Referer: <the page the file belongs to>" "<file url>"
    ```
 
-   If you cannot make it return `200` with headers Relay is allowed to send (see §5), the source
-   cannot stream and the extension is not worth building. Say so and stop.
+   If a direct provider URL cannot return `200` with the headers Relay can send (see §5), the
+   source can still stream by fetching, decrypting, or remuxing the audio itself and serving it
+   from its loopback server (§1.5). Test that local URL the same way.
 
-Record the answers to 1–4 (and, for P2P sources, 5–6) in your PR or commit message. A reviewer
-should not have to re-derive them.
+Record the answers to 1–4 in your PR or commit message. A reviewer should not have to re-derive
+them.
 
-### 1.5. Peer-to-peer sources
+### 1.5. Local streams and peer-to-peer sources
 
-A source may implement a peer-to-peer protocol directly (raw TCP, peer discovery, account login
-to the network's server) inside Relay's process. The Soulseek source is the reference. The rules:
+When the provider does not hand out a playable HTTPS URL — a peer-to-peer network, a DRM-protected
+service, or audio that must be decrypted or remuxed — the extension produces the audio itself.
+Relay's player can only fetch URLs, so the extension binds a minimal HTTP server to `127.0.0.1`
+(never `0.0.0.0` or any routable interface) and returns `http://127.0.0.1:<port>/...` from
+`resolveStreamUrl`. Relay's host enforces the loopback shape; everything else must remain HTTPS.
+The server must support byte ranges so seeking and downloads work.
 
+- **DRM.** Relay has no decryption path and holds no licence. An extension that supports DRM
+  handles the licence, decryption, and remuxing itself and serves the result from loopback. Use
+  the user's own account and keep it to personal playback. The extension author is responsible
+  for the access and for the service's terms.
+- **P2P.** A source may implement a peer-to-peer protocol directly (raw TCP, peer discovery,
+  account login to the network's server) inside Relay's process. The Soulseek source is the
+  reference. P2P sources follow the rules below as well.
 - **Login is the user's account.** Credentials come from `TEXT` settings, are held in memory
   only, and are never logged, cached to disk, or sent anywhere except the network's own login
   endpoint.
-- **Serve streams over loopback only.** Relay's player can only fetch URLs, so a P2P source
-  binds a minimal HTTP server to `127.0.0.1` (never `0.0.0.0` or any routable interface) and
-  returns `http://127.0.0.1:<port>/...` from `resolveStreamUrl`. Relay's host enforces the
-  loopback shape; everything else must remain HTTPS.
 - **Peer listen port.** Accepting inbound peer connections is part of the protocol; bind a
   normal port and declare it to the network. This is expected behavior for a P2P client, not a
   deviation from §2.
@@ -99,13 +121,14 @@ to the network's server) inside Relay's process. The Soulseek source is the refe
 ## 2. The trust model, and what it means for you
 
 Relay verifies the repository catalogue signature and the APK signing certificate, then loads your
-classes **into its own process**. There is no OS sandbox between your code and Relay's. That trust
-is why the rules below are absolute rather than stylistic.
+classes **into its own process**. The signature proves who built the APK; it does not review,
+endorse, or take responsibility for what the code does. There is no OS sandbox between your code
+and Relay's. That trust is why the rules below are absolute rather than stylistic.
 
 Your extension **may**: make its own network requests against official, unofficial, or scraped
 endpoints (including direct peer-to-peer connections per §1.5), parse responses, keep in-memory
-caches, and declare bounded settings — including the user's own account credentials for the
-service it fronts.
+caches, declare bounded settings — including the user's own account credentials for the service it
+fronts — and handle decryption or remuxing for that user's personal playback.
 
 Your extension **must not**: read or write Relay's database or files, request Android permissions
 beyond `INTERNET`, embed credentials or API secrets (an account or key the *user* enters into
@@ -115,7 +138,7 @@ behaviour inside that window is still your responsibility.
 
 ---
 
-## 3. The ABI (source API version 2)
+## 3. The ABI (source API levels 2 and 3)
 
 Extend `BaseRelaySource`. **Never implement the `RelaySource` interface directly** — see §9 for why.
 
@@ -137,6 +160,30 @@ common honest approximation is `results.size == pageSize`.
 
 `RelaySourceTrack(id, streamUrl, title, artist, album, durationMs, artworkUrl)` — `id` must be
 stable for the source; `title` and `artist` must be non-blank or Relay drops the row.
+
+### 3.1. Browser accounts (API level 3)
+
+A source that needs the user's own account can implement `RelaySourceAccount` on the source or on
+its `RelaySourceFactory`, declare `relay.source.api` 3 (and return 3 from the factory's
+`getApiVersion()`), and publish catalog `"api": {"minimum": 3, "maximum": 3}`. This is source
+API level 3; Relay supports levels 2–3 and existing level-2 sources keep loading.
+
+| Member | Contract |
+| --- | --- |
+| `getAccountSpec()` | Return `RelaySourceAccountSpec(providerName, authorizationUrl, tokenUrl, clientId, scopes)`, or `null` when this source does not currently use an account. Both URLs must be HTTPS. Use the user's own public OAuth client ID and space-separated scopes. |
+| `applyAccessToken(accessToken, expiresAtEpochMs)` | Relay calls this after loading and after any token change. The token is `null` when signed out. Never persist or log it. |
+
+Relay performs OAuth 2.0 authorization-code + PKCE (S256), opens the system browser, exchanges the
+code, stores access and refresh tokens encrypted outside backups, refreshes them, and owns sign-out.
+Register `relay://oauth/callback` (`RelaySourceApi.OAUTH_REDIRECT_URI`) on the provider's OAuth
+application. Client secrets are not supported; use a public client. The client ID is configuration,
+not a secret — never embed a client secret, refresh token, or user token.
+
+The account is extension-wide: implement the interface on the factory for a multi-source
+extension. An extension may declare at most one account. When an account spec is present, Relay
+labels the source as needing sign-in, hides BROWSE until connected, and skips the source in global
+search until then. Returning `null` from `getAccountSpec()` hides the account UI. Full notes and
+an example are in `docs/SOURCE_API.md` under "Browser accounts (API level 3)".
 
 ---
 
@@ -219,8 +266,10 @@ dependencies {
 </manifest>
 ```
 
-`relay.source.id` must equal the catalogue entry id, and `relay.source.api` must equal the API
-version you compiled against, or Relay refuses to enable the extension with a stated reason.
+`relay.source.id` must equal the catalogue entry id, and `relay.source.api` must be 2 for a base
+source or 3 for a source implementing `RelaySourceAccount`, matching the factory's
+`getApiVersion()` and the catalog `api` range. Otherwise Relay refuses to enable the extension
+with a stated reason.
 
 ---
 
@@ -271,8 +320,12 @@ stream from a host you do not control.
 
 Relay validates everything you return and disables a misbehaving source with a visible reason.
 
-- URLs must be HTTPS and ≤8192 chars — except a P2P source's own loopback streams
-  (`http://127.0.0.1:<port>/...`, never any other host); track ids ≤512 chars.
+- URLs must be HTTPS and ≤8192 chars — except an extension's own loopback streams
+  (`http://127.0.0.1:<port>/...` or `http://localhost:<port>/...`, never any other host); track
+  ids ≤512 chars.
+- Browser-account metadata: HTTPS authorization/token URLs, provider name ≤64 chars, client ID
+  ≤512 chars, scopes ≤1024 chars, no control characters, and at most one account per extension.
+  `RelaySourceAccount` requires source API level 3.
 - `title` and `artist` non-blank, ≤1024 chars; `durationMs` within 1 ms…24 h.
 - ≤100 tracks per page, ≤24 listings, ≤16 settings, ≤32 sources per APK.
 - Queries arrive ≤256 chars; pages 1…1000.
@@ -319,6 +372,8 @@ aapt2 dump xmltree --file AndroidManifest.xml <apk> | grep -A1 relay.source
 Then install through Relay: **Extensions → REFRESH → AVAILABLE → your extension → INSTALL APK**,
 and confirm on the device that browse listings load, search paginates with LOAD MORE, a track
 plays, and DOWNLOAD saves a file. An extension that lists tracks but cannot play them is not done.
+If the source declares an account, also verify that its primary action is **SIGN IN WITH …**,
+the browser round-trip completes, BROWSE appears after connection, and sign-out clears it.
 
 ---
 
@@ -348,7 +403,8 @@ Add the entry to `index.json`:
 }
 ```
 
-The signer must match the fingerprint already trusted for this repository — Relay treats a signer
+For a source implementing `RelaySourceAccount`, set this catalog `api` range to `3–3` (and the
+manifest/factory API level to 3). The signer must match the fingerprint already trusted for this repository — Relay treats a signer
 change as a trust break and refuses the install. `supportUrl` is optional, must be HTTPS, and is
 shown as Relay's host-owned **SUPPORT** button for donations or source support. Then:
 

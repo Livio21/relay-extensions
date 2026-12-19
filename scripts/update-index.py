@@ -23,6 +23,13 @@ NEW_EXTENSIONS = {
         "permissions": ["NETWORK"],
         "androidPackageName": "org.relay.extensions.jamendo",
     },
+    "org.relay.extensions.tidal": {
+        "name": "Tidal",
+        "kind": "SOURCE",
+        "api": {"minimum": 3, "maximum": 3},
+        "permissions": ["NETWORK"],
+        "androidPackageName": "org.relay.extensions.tidal",
+    },
 }
 
 index_path = Path("index.json")
