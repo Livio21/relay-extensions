@@ -38,9 +38,14 @@ artifacts = {extension_id: Path(path) for extension_id, path in args.artifact}
 
 by_id = {entry["id"]: entry for entry in catalog["extensions"]}
 for extension_id in artifacts:
-    if extension_id in by_id:
-        continue
     metadata = NEW_EXTENSIONS.get(extension_id)
+    if extension_id in by_id:
+        # Existing entries keep their history, but static metadata such as the API range can
+        # change with a new release. Without this, moving Tidal to API 4 would be overwritten by
+        # its old 3-3 catalog row even though its manifest declares 4.
+        if metadata is not None:
+            by_id[extension_id].update(metadata)
+        continue
     if metadata is None:
         raise SystemExit(f"No catalog entry or metadata for {extension_id}")
     entry = {"id": extension_id, **metadata}
