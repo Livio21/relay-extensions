@@ -19,12 +19,22 @@ import java.nio.charset.StandardCharsets
 import java.util.Locale
 import org.json.JSONObject
 
-class TidalSourceFactory : RelaySourceFactory {
+/**
+ * The host detects the account on the factory entry object. Keeping one source instance here lets
+ * the factory forward the spec and access token to the source that uses them.
+ */
+class TidalSourceFactory : RelaySourceFactory, RelaySourceAccount {
+    private val source = TidalSource()
+
     override fun getApiVersion() = RelaySourceApi.ACCOUNT_VERSION
-    override fun createSources(): List<RelaySource> = listOf(TidalSource())
+    override fun createSources(): List<RelaySource> = listOf(source)
+    override fun getAccountSpec(): RelaySourceAccountSpec? = source.accountSpec()
+    override fun applyAccessToken(accessToken: String?, expiresAtEpochMs: Long) {
+        source.applyAccountToken(accessToken, expiresAtEpochMs)
+    }
 }
 
-private class TidalSource : BaseRelaySource(), RelaySourceAccount {
+private class TidalSource : BaseRelaySource() {
     @Volatile private var accessToken: String? = null
     @Volatile private var clientId = DEFAULT_CLIENT_ID
     @Volatile private var countryOverride = ""
@@ -52,7 +62,7 @@ private class TidalSource : BaseRelaySource(), RelaySourceAccount {
         countryOverride = nextCountry
     }
 
-    override fun getAccountSpec(): RelaySourceAccountSpec? {
+    fun accountSpec(): RelaySourceAccountSpec? {
         val id = clientId.trim()
         if (!isUsableClientId(id)) return null
         return RelaySourceAccountSpec(
@@ -64,7 +74,7 @@ private class TidalSource : BaseRelaySource(), RelaySourceAccount {
         )
     }
 
-    override fun applyAccessToken(accessToken: String?, expiresAtEpochMs: Long) {
+    fun applyAccountToken(accessToken: String?, expiresAtEpochMs: Long) {
         val nextToken = accessToken?.trim()?.takeIf(String::isNotEmpty)
         if (nextToken != this.accessToken) userInfo = null
         this.accessToken = nextToken

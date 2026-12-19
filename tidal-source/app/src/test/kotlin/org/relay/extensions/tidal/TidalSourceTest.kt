@@ -22,7 +22,7 @@ class TidalSourceTest : RelaySourceContractTest() {
         assertEquals(RelaySourceApi.ACCOUNT_VERSION, factory.getApiVersion())
         val source = factory.createSources().single()
         source.applySettings(emptyMap())
-        val account = source as RelaySourceAccount
+        val account = factory as RelaySourceAccount
         val spec = account.getAccountSpec()
         assertNotNull(spec)
         assertEquals("Tidal", spec?.providerName)
