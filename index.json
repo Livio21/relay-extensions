@@ -5,15 +5,15 @@
     {
       "id": "org.relay.extensions.fma",
       "name": "Free Music Archive (test)",
-      "version": "0.3.24",
+      "version": "0.3.25",
       "kind": "SOURCE",
       "api": {
         "minimum": 2,
         "maximum": 2
       },
-      "artifactUrl": "https://github.com/Livio21/relay-extensions/releases/download/relay-24/fma.apk",
-      "sha256": "86c470a062cc699c571d72faf07142794e6c43c98082c3676b052bbec313507b",
-      "artifactSizeBytes": 652660,
+      "artifactUrl": "https://github.com/Livio21/relay-extensions/releases/download/relay-25/fma.apk",
+      "sha256": "4b7e6572fcddd73f087ded2d43c1223d0ec9c4938322188c67104b51959acbb7",
+      "artifactSizeBytes": 652663,
       "permissions": [
         "NETWORK"
       ],
@@ -23,15 +23,15 @@
     {
       "id": "org.relay.extensions.ccmixter",
       "name": "ccMixter",
-      "version": "0.3.24",
+      "version": "0.3.25",
       "kind": "SOURCE",
       "api": {
         "minimum": 2,
         "maximum": 2
       },
-      "artifactUrl": "https://github.com/Livio21/relay-extensions/releases/download/relay-24/ccmixter.apk",
-      "sha256": "02316a3622a4cb64b40685a297304e8bcd1bd34a2eb172f61f3d0373bda36155",
-      "artifactSizeBytes": 652403,
+      "artifactUrl": "https://github.com/Livio21/relay-extensions/releases/download/relay-25/ccmixter.apk",
+      "sha256": "fec6dc3faeda32030985e8715ae44b7f40d04f09a06eeb8686f43ff051a72406",
+      "artifactSizeBytes": 652397,
       "permissions": [
         "NETWORK"
       ],
@@ -41,15 +41,15 @@
     {
       "id": "org.relay.extensions.audius",
       "name": "Audius",
-      "version": "0.3.24",
+      "version": "0.3.25",
       "kind": "SOURCE",
       "api": {
         "minimum": 2,
         "maximum": 2
       },
-      "artifactUrl": "https://github.com/Livio21/relay-extensions/releases/download/relay-24/audius.apk",
-      "sha256": "64167aaeec01e448d6a169ffd79945d93af3956b9ee47fdab0320d46a40d2713",
-      "artifactSizeBytes": 653567,
+      "artifactUrl": "https://github.com/Livio21/relay-extensions/releases/download/relay-25/audius.apk",
+      "sha256": "e5352626c935f84fb90d1dd0b3302c32fa3c13c250b6481520e7805d6f568956",
+      "artifactSizeBytes": 653571,
       "permissions": [
         "NETWORK"
       ],
@@ -59,15 +59,15 @@
     {
       "id": "org.relay.extensions.octavepoc",
       "name": "Octave (proof of concept)",
-      "version": "0.3.24",
+      "version": "0.3.25",
       "kind": "SOURCE",
       "api": {
         "minimum": 2,
         "maximum": 2
       },
-      "artifactUrl": "https://github.com/Livio21/relay-extensions/releases/download/relay-24/octavepoc.apk",
-      "sha256": "fa9abd3921756556de81ff1e5beba8bd3e9d5ba02ff98c27bc736768989f6886",
-      "artifactSizeBytes": 653742,
+      "artifactUrl": "https://github.com/Livio21/relay-extensions/releases/download/relay-25/octavepoc.apk",
+      "sha256": "5f038f9a439aaf293dd9e5f38bb326afb6328e5bbfef8cc494fe0f54ffbaf250",
+      "artifactSizeBytes": 653747,
       "permissions": [
         "NETWORK"
       ],
@@ -77,15 +77,15 @@
     {
       "id": "org.relay.extensions.soulseek",
       "name": "Soulseek",
-      "version": "0.3.24",
+      "version": "0.3.25",
       "kind": "SOURCE",
       "api": {
         "minimum": 2,
         "maximum": 2
       },
-      "artifactUrl": "https://github.com/Livio21/relay-extensions/releases/download/relay-24/soulseek.apk",
-      "sha256": "495e3f7dcbdb9298117636abfa933e9b0802bdb9ed9a2f0f6eea2a11ad67511e",
-      "artifactSizeBytes": 681566,
+      "artifactUrl": "https://github.com/Livio21/relay-extensions/releases/download/relay-25/soulseek.apk",
+      "sha256": "88347070b89289dff9ab947d1b692a6eaae1c95ca8418daf52e3ecc231e862ef",
+      "artifactSizeBytes": 681810,
       "permissions": [
         "NETWORK"
       ],
@@ -104,10 +104,10 @@
         "NETWORK"
       ],
       "androidPackageName": "org.relay.extensions.jamendo",
-      "version": "0.3.24",
-      "artifactUrl": "https://github.com/Livio21/relay-extensions/releases/download/relay-24/jamendo.apk",
-      "sha256": "c1466ab826ef0cf54913c70e966046c32db0779c8ed7d1581017aae7c814a4b9",
-      "artifactSizeBytes": 655871,
+      "version": "0.3.25",
+      "artifactUrl": "https://github.com/Livio21/relay-extensions/releases/download/relay-25/jamendo.apk",
+      "sha256": "d8b7c0874d6594d076f24f37632725026e4319588af9ff158aa7880db3c3c0c4",
+      "artifactSizeBytes": 656072,
       "androidSigningCertificateSha256": "9ceda550c7a998e91e9651a8277357710eb1a7874c48026f87161beeb1c8fcc8"
     },
     {
@@ -122,10 +122,10 @@
         "NETWORK"
       ],
       "androidPackageName": "org.relay.extensions.tidal",
-      "version": "0.3.24",
-      "artifactUrl": "https://github.com/Livio21/relay-extensions/releases/download/relay-24/tidal.apk",
-      "sha256": "76ddeb111f9d66abc9035176b5c742a029754d6dc00c793ac4bb04ea7cf0b4f1",
-      "artifactSizeBytes": 660560,
+      "version": "0.3.25",
+      "artifactUrl": "https://github.com/Livio21/relay-extensions/releases/download/relay-25/tidal.apk",
+      "sha256": "8830cbf90dc938aa1c8d8348c7aa5ee781e02324853b2380ddff37b61f5d711c",
+      "artifactSizeBytes": 660911,
       "androidSigningCertificateSha256": "9ceda550c7a998e91e9651a8277357710eb1a7874c48026f87161beeb1c8fcc8"
     }
   ]
