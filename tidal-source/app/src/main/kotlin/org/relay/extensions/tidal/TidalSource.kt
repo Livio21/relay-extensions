@@ -65,6 +65,7 @@ private class TidalSource : BaseRelaySource() {
     @Volatile private var accessToken: String? = null
     @Volatile private var countryOverride = ""
     @Volatile private var userInfo: TidalUserInfo? = null
+    private val requestGate = TidalRequestGate()
 
     override fun getId() = "tidal"
 
@@ -96,11 +97,17 @@ private class TidalSource : BaseRelaySource() {
         if (term.isEmpty()) {
             // Favorites are a best-effort default; search itself must remain available if the
             // account's collection scope is missing.
-            return runCatching { favoritesPage(page) }.getOrElse { RelaySourcePage(emptyList(), false) }
+            return try {
+                favoritesPage(page)
+            } catch (error: TidalRateLimitedException) {
+                throw error
+            } catch (_: Exception) {
+                RelaySourcePage(emptyList(), false)
+            }
         }
         val offset = (page - 1) * PAGE_SIZE
         val country = countryForRequest()
-        val url = buildUrl(
+        val url = tidalUrl(
             "$API_V1/search/tracks",
             listOf(
                 "query" to term,
@@ -119,29 +126,7 @@ private class TidalSource : BaseRelaySource() {
     }
 
     override fun resolveStreamUrl(trackId: String): String {
-        val id = requireTidalTrackId(trackId)
-        var lastProblem: String? = null
-        for (quality in STREAM_QUALITIES) {
-            try {
-                val json = fetchJson(
-                    buildUrl(
-                        "$API_V1/tracks/$id/playbackinfo",
-                        listOf(
-                            "audioquality" to quality,
-                            "playbackmode" to "STREAM",
-                            "assetpresentation" to "FULL",
-                            "immersiveaudio" to "false",
-                        ),
-                    ),
-                )
-                val playback = parseTidalPlayback(json)
-                playback.streamUrl?.let { return it }
-                lastProblem = playback.failure ?: lastProblem
-            } catch (error: Exception) {
-                lastProblem = error.message ?: lastProblem
-            }
-        }
-        throw IllegalStateException(lastProblem ?: "Tidal did not return a playable stream for this track.")
+        return resolveTidalStreamUrl(trackId, ::fetchJson)
     }
 
     override fun getMediaRequestHeaders(): Map<String, String> = mapOf(
@@ -153,7 +138,7 @@ private class TidalSource : BaseRelaySource() {
         val user = requireUserInfo()
         val offset = (page - 1) * PAGE_SIZE
         val country = countryForRequest()
-        val url = buildUrl(
+        val url = tidalUrl(
             "$API_V1/users/${user.id}/favorites/tracks",
             listOf(
                 "limit" to PAGE_SIZE.toString(),
@@ -177,7 +162,13 @@ private class TidalSource : BaseRelaySource() {
     private fun countryForRequest(): String {
         if (countryOverride.isNotEmpty()) return countryOverride
         userInfo?.country?.takeIf(::isCountryCode)?.let { return it }
-        val fetched = runCatching { requireUserInfo() }.getOrNull()
+        val fetched = try {
+            requireUserInfo()
+        } catch (error: TidalRateLimitedException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        }
         if (fetched != null && isCountryCode(fetched.country)) return fetched.country
         val localeCountry = Locale.getDefault().country.uppercase(Locale.ROOT)
         return localeCountry.takeIf(::isCountryCode) ?: DEFAULT_COUNTRY
@@ -189,6 +180,7 @@ private class TidalSource : BaseRelaySource() {
     private fun fetchJson(url: String): String {
         require(url.startsWith("https://")) { "Tidal requests must use HTTPS." }
         val token = requireToken()
+        requestGate.requireReady()
         val connection = (URI(url).toURL().openConnection() as HttpURLConnection).apply {
             instanceFollowRedirects = true
             connectTimeout = CONNECT_TIMEOUT_MS
@@ -202,20 +194,54 @@ private class TidalSource : BaseRelaySource() {
         }
         return try {
             val status = connection.responseCode
+            val retryAfter = connection.getHeaderField("Retry-After")
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val body = stream?.use { readBounded(it) }.orEmpty()
-            check(status in 200..299) { tidalErrorMessage(status, body) }
+            if (status !in 200..299) {
+                requestGate.onHttpFailure(status, body, retryAfter)?.let { throw it }
+                error(tidalErrorMessage(status, body))
+            }
             body
         } finally {
             connection.disconnect()
         }
     }
-
-    private fun buildUrl(base: String, parameters: List<Pair<String, String>>): String =
-        base + "?" + parameters.joinToString("&") { (name, value) ->
-            "${name.encode()}=" + value.encode()
-        }
 }
+
+internal fun resolveTidalStreamUrl(trackId: String, getJson: (String) -> String): String {
+    val id = requireTidalTrackId(trackId)
+    var lastProblem: String? = null
+    for (quality in STREAM_QUALITIES) {
+        try {
+            val json = getJson(
+                tidalUrl(
+                    "$API_V1/tracks/$id/playbackinfo",
+                    listOf(
+                        "audioquality" to quality,
+                        "playbackmode" to "STREAM",
+                        "assetpresentation" to "FULL",
+                        "immersiveaudio" to "false",
+                    ),
+                ),
+            )
+            val playback = parseTidalPlayback(json)
+            playback.streamUrl?.let { return it }
+            lastProblem = playback.failure ?: lastProblem
+        } catch (error: TidalRateLimitedException) {
+            // A lower quality is no help while the account is out of API budget. Retrying HIGH
+            // immediately would only extend the cooldown.
+            throw error
+        } catch (error: Exception) {
+            lastProblem = error.message ?: lastProblem
+        }
+    }
+    throw IllegalStateException(lastProblem ?: "Tidal did not return a playable stream for this track.")
+}
+
+private fun tidalUrl(base: String, parameters: List<Pair<String, String>>): String =
+    base + "?" + parameters.joinToString("&") { (name, value) ->
+        "${name.encode()}=" + value.encode()
+    }
 
 internal data class TidalUserInfo(val id: String, val country: String)
 
