@@ -93,8 +93,24 @@ class TidalRateLimitTest {
                 throw IllegalStateException("not available")
             }
         }
-        assertEquals(2, urls.size)
+        assertEquals(3, urls.size)
         assertTrue(urls[0].contains("audioquality=LOSSLESS"))
         assertTrue(urls[1].contains("audioquality=HIGH"))
+        assertTrue(urls[2].contains("audioquality=LOW"))
+    }
+
+    @Test
+    fun requestedQualityPutsItsTierFirst() {
+        val urls = mutableListOf<String>()
+        assertThrows(IllegalStateException::class.java) {
+            resolveTidalStreamUrl("123", "low") { url ->
+                urls += url
+                throw IllegalStateException("not available")
+            }
+        }
+        assertEquals(3, urls.size)
+        assertTrue(urls[0].contains("audioquality=LOW"))
+        assertTrue(urls[1].contains("audioquality=HIGH"))
+        assertTrue(urls[2].contains("audioquality=LOSSLESS"))
     }
 }

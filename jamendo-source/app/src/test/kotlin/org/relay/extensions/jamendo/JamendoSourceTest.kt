@@ -118,6 +118,18 @@ class JamendoSourceTest : RelaySourceContractTest() {
     }
 
     @Test
+    fun qualityOrdersFormatsWithAPlayableFallback() {
+        assertEquals(listOf(FORMAT_FLAC, FORMAT_MP3, FORMAT_MP3_LOW), jamendoFormatsForQuality("high"))
+        assertEquals(listOf(FORMAT_MP3, FORMAT_MP3_LOW, FORMAT_FLAC), jamendoFormatsForQuality("medium"))
+        assertEquals(listOf(FORMAT_MP3_LOW, FORMAT_MP3, FORMAT_FLAC), jamendoFormatsForQuality("low"))
+        assertEquals(FORMAT_FLAC, jamendoFormatsForQuality("unexpected").first())
+        assertEquals(
+            "https://prod-1.storage.jamendo.com/?trackid=7&format=mp31&from=relay",
+            jamendoMediaUrl("7", FORMAT_MP3_LOW),
+        )
+    }
+
+    @Test
     fun listingsAndTheirQueriesStayInSync() {
         assertEquals(JAMENDO_LISTINGS.size, JAMENDO_QUERY_BY_LISTING.size)
         JAMENDO_LISTINGS.forEach { listing ->

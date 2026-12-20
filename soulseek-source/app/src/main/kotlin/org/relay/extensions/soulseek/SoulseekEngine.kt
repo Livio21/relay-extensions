@@ -202,7 +202,7 @@ class SoulseekEngine(
     }
 
     /** Runs one search within the host's bounded budget and returns the ranked raw results. */
-    fun search(query: String, budgetMs: Long, format: String): List<SoulseekFile> {
+    fun search(query: String, budgetMs: Long, quality: String?): List<SoulseekFile> {
         val deadline = System.currentTimeMillis() + budgetMs
         ensureConnected(deadline)
         val token = newToken()
@@ -227,7 +227,7 @@ class SoulseekEngine(
                 files.addAll(response.files.take(MAX_FILES_TOTAL - files.size))
                 if (files.size >= MAX_FILES_TOTAL) break
             }
-            return rankSoulseekFiles(files, slotFree, query, format)
+            return rankSoulseekFiles(files, slotFree, query, quality)
         } finally {
             searches.remove(token)
         }

@@ -1,6 +1,7 @@
 package org.relay.extensions.soulseek
 
 import dev.relay.music.source.api.RelaySourceFactory
+import dev.relay.music.source.api.RelaySourceApi
 import dev.relay.music.source.contract.RelaySourceContractTest
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -160,7 +161,7 @@ class SoulseekSourceTest : RelaySourceContractTest() {
             SoulseekFile(slotPeer, "@@a\\Music\\artist - song.nfo", 1_000, null, null, false),
             SoulseekFile(slotPeer, "@@a\\Music\\artist - song.flac", 30_000_000, null, 240, false),
         )
-        val ranked = rankSoulseekFiles(files, mapOf(slotPeer to true, busyPeer to false), query, FORMAT_ANY)
+        val ranked = rankSoulseekFiles(files, mapOf(slotPeer to true, busyPeer to false), query)
         assertEquals(2, ranked.size)
         assertEquals("flac", fileExtension(ranked[0].path))
         assertEquals("mp3", fileExtension(ranked[1].path))
@@ -169,20 +170,22 @@ class SoulseekSourceTest : RelaySourceContractTest() {
     }
 
     @Test
-    fun formatFilterRestrictsResults() {
+    fun qualityPrefersMatchingBitratesAndKeepsResultsWhenNoTierMatches() {
         val files = listOf(
             SoulseekFile("peer", "@@a\\song.mp3", 4_000_000, 320, 200, false),
+            SoulseekFile("peer", "@@a\\song-128.mp3", 2_000_000, 128, 200, false),
             SoulseekFile("peer", "@@a\\song.flac", 30_000_000, null, 200, false),
         )
-        assertEquals(1, rankSoulseekFiles(files, emptyMap(), "song", FORMAT_FLAC).size)
-        assertEquals(2, rankSoulseekFiles(files, emptyMap(), "song", FORMAT_ANY).size)
-        assertEquals(1, rankSoulseekFiles(files, emptyMap(), "song", FORMAT_MP3).size)
+        assertEquals(listOf("flac", "mp3"), rankSoulseekFiles(files, emptyMap(), "song", RelaySourceApi.QUALITY_HIGH).map { fileExtension(it.path) })
+        assertTrue(rankSoulseekFiles(files, emptyMap(), "song", RelaySourceApi.QUALITY_MEDIUM).all { fileExtension(it.path) == "mp3" })
+        assertEquals("128", rankSoulseekFiles(files, emptyMap(), "song", RelaySourceApi.QUALITY_LOW).single().bitrateKbps.toString())
+        assertEquals(3, rankSoulseekFiles(files, emptyMap(), "song", "unknown").size)
     }
 
     @Test
     fun oversizedFilesNeverStream() {
         val oversized = SoulseekFile("peer", "@@a\\huge.flac", MAX_STREAM_BYTES + 1, null, 300, false)
-        assertTrue(rankSoulseekFiles(listOf(oversized), emptyMap(), "huge", FORMAT_ANY).isEmpty())
+        assertTrue(rankSoulseekFiles(listOf(oversized), emptyMap(), "huge").isEmpty())
         val id = SoulseekTrackRefCodec.encode(SoulseekTrackRef("peer", "@@a\\huge.flac", MAX_STREAM_BYTES + 1))
         val decoded = SoulseekTrackRefCodec.decode(id)
         assertNotNull(decoded)

@@ -31,7 +31,7 @@ class JamendoSourceFactory : RelaySourceFactory {
 private class JamendoSource : BaseRelaySource() {
     @Volatile private var clientId = ""
     @Volatile private var pageSize = DEFAULT_PAGE_SIZE
-    @Volatile private var preferLossless = true
+    @Volatile private var audioQuality = RelaySourceApi.QUALITY_HIGH
 
     override fun getId() = "jamendo"
     override fun getName() = "Jamendo"
@@ -46,13 +46,6 @@ private class JamendoSource : BaseRelaySource() {
             "",
         ),
         RelaySourceSetting(
-            "quality",
-            "Preferred quality",
-            RelaySourceSetting.Type.CHOICE,
-            QUALITY_FLAC,
-            listOf(QUALITY_FLAC, QUALITY_MP3),
-        ),
-        RelaySourceSetting(
             "page-size",
             "Results per page",
             RelaySourceSetting.Type.CHOICE,
@@ -64,7 +57,14 @@ private class JamendoSource : BaseRelaySource() {
     override fun applySettings(values: Map<String, String>) {
         values["client-id"]?.trim()?.let { clientId = it.take(MAX_CLIENT_ID_CHARS) }
         values["page-size"]?.toIntOrNull()?.takeIf { it in 1..MAX_PAGE_SIZE }?.let { pageSize = it }
-        values["quality"]?.let { preferLossless = it.trim().equals(QUALITY_FLAC, ignoreCase = true) }
+    }
+
+    override fun applyQuality(quality: String) {
+        audioQuality = when (quality) {
+            RelaySourceApi.QUALITY_MEDIUM -> RelaySourceApi.QUALITY_MEDIUM
+            RelaySourceApi.QUALITY_LOW -> RelaySourceApi.QUALITY_LOW
+            else -> RelaySourceApi.QUALITY_HIGH
+        }
     }
 
     override fun search(query: String, page: Int): RelaySourcePage {
@@ -140,20 +140,24 @@ private class JamendoSource : BaseRelaySource() {
 
     private fun resolveMediaUrl(trackId: String): String {
         val id = requireJamendoId(trackId)
-        if (preferLossless) {
-            val flac = jamendoMediaUrl(id, FORMAT_FLAC)
-            if (isPlayable(flac)) return flac
+        for (format in jamendoFormatsForQuality(audioQuality)) {
+            val url = jamendoMediaUrl(id, format)
+            if (isPlayable(url)) return url
         }
-        val mp3 = jamendoMediaUrl(id, FORMAT_MP3)
-        check(isPlayable(mp3)) { "Jamendo has no playable audio for this track." }
-        return mp3
+        error("Jamendo has no playable audio for this track.")
     }
 }
 
-internal const val QUALITY_FLAC = "FLAC"
-internal const val QUALITY_MP3 = "MP3"
 internal const val FORMAT_FLAC = "flac"
 internal const val FORMAT_MP3 = "mp32"
+internal const val FORMAT_MP3_LOW = "mp31"
+
+/** Preferred format first, then progressively different tiers so a missing master still plays. */
+internal fun jamendoFormatsForQuality(quality: String): List<String> = when (quality) {
+    RelaySourceApi.QUALITY_MEDIUM -> listOf(FORMAT_MP3, FORMAT_MP3_LOW, FORMAT_FLAC)
+    RelaySourceApi.QUALITY_LOW -> listOf(FORMAT_MP3_LOW, FORMAT_MP3, FORMAT_FLAC)
+    else -> listOf(FORMAT_FLAC, FORMAT_MP3, FORMAT_MP3_LOW)
+}
 internal const val MISSING_CLIENT_ID_MESSAGE =
     "Add your free Jamendo client ID in this source's settings (create one at devportal.jamendo.com)."
 
@@ -174,7 +178,7 @@ internal fun requireJamendoId(value: String): String {
 internal fun jamendoMediaUrl(trackId: String, format: String): String {
     val id = requireJamendoId(trackId)
     val fmt = when (format) {
-        FORMAT_FLAC, FORMAT_MP3 -> format
+        FORMAT_FLAC, FORMAT_MP3, FORMAT_MP3_LOW -> format
         else -> FORMAT_FLAC
     }
     return "https://prod-1.storage.jamendo.com/?trackid=$id&format=$fmt&from=relay"

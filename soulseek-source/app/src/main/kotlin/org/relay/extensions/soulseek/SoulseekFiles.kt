@@ -1,5 +1,7 @@
 package org.relay.extensions.soulseek
 
+import dev.relay.music.source.api.RelaySourceApi
+
 /** One shared file from a peer's search response. */
 data class SoulseekFile(
     val username: String,
@@ -174,19 +176,30 @@ fun rankSoulseekFiles(
     files: List<SoulseekFile>,
     slotFreeByUser: Map<String, Boolean>,
     query: String,
-    format: String,
+    quality: String? = null,
 ): List<SoulseekFile> {
     val terms = query.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
-    return files.asSequence()
+    val ranked = files.asSequence()
         .filter { isPlayableAudio(it.path) }
         .filter { isAcceptableSize(it.sizeBytes) }
-        .filter { format == FORMAT_ANY || fileExtension(it.path) == format }
         .filter { it.durationSeconds == null || it.durationSeconds >= MIN_DURATION_SECONDS }
         .map { file -> file to score(file, slotFreeByUser[file.username] ?: false, terms) }
         .filter { (_, score) -> score > Int.MIN_VALUE / 2 }
         .sortedByDescending { (_, score) -> score }
         .map { (file, _) -> file }
         .toList()
+    if (quality == null) return ranked
+    return ranked.filter { it.fitsQuality(quality) }.ifEmpty { ranked }
+}
+
+private val LOSSLESS_EXTENSIONS = setOf("flac", "wav", "aif", "aiff")
+
+/** A peer has no quality ladder: judge the shared file by its format and reported bitrate. */
+private fun SoulseekFile.fitsQuality(quality: String): Boolean = when (quality) {
+    RelaySourceApi.QUALITY_HIGH -> fileExtension(path) in LOSSLESS_EXTENSIONS || (bitrateKbps ?: 0) >= 256
+    RelaySourceApi.QUALITY_MEDIUM -> fileExtension(path) !in LOSSLESS_EXTENSIONS && (bitrateKbps ?: 0) in 129..320
+    RelaySourceApi.QUALITY_LOW -> fileExtension(path) !in LOSSLESS_EXTENSIONS && (bitrateKbps ?: 0) in 1..128
+    else -> false
 }
 
 private fun score(file: SoulseekFile, slotFree: Boolean, terms: List<String>): Int {
@@ -214,9 +227,6 @@ private fun score(file: SoulseekFile, slotFree: Boolean, terms: List<String>): I
     return value
 }
 
-const val FORMAT_ANY = "any"
-const val FORMAT_MP3 = "mp3"
-const val FORMAT_FLAC = "flac"
 const val MIN_DURATION_SECONDS = 30
 // Disk-spooled, so hi-res FLAC and long live sets fit; the cap only stops absurd entries.
 const val MAX_STREAM_BYTES = 2L * 1_024 * 1_024 * 1_024

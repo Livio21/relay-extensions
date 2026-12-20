@@ -17,4 +17,9 @@ public final class RelaySourceApi {
     public static final String METADATA_API_VERSION = "relay.source.api";
     public static final String METADATA_ENTRY_CLASS = "relay.source.class";
     public static final String METADATA_EXTENSION_ID = "relay.source.id";
+
+    /** Values passed to {@link RelaySourceQuality#applyQuality(String)}. */
+    public static final String QUALITY_HIGH = "high";
+    public static final String QUALITY_MEDIUM = "medium";
+    public static final String QUALITY_LOW = "low";
 }

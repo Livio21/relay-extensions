@@ -9,7 +9,7 @@ import java.util.Map;
  * implementations for every optional operation, and unlike interface default methods these
  * survive Android's desugaring across the extension APK boundary.
  */
-public abstract class BaseRelaySource implements RelaySource {
+public abstract class BaseRelaySource implements RelaySource, RelaySourceQuality {
     @Override
     public List<RelaySourceListing> getListings() {
         return Collections.emptyList();
@@ -47,5 +47,13 @@ public abstract class BaseRelaySource implements RelaySource {
 
     @Override
     public void applySettings(Map<String, String> values) {
+    }
+
+    /**
+     * Relay's current quality preference (high, medium, or low). Sources with distinct tiers
+     * override this; the default keeps the source's existing choice.
+     */
+    @Override
+    public void applyQuality(String quality) {
     }
 }

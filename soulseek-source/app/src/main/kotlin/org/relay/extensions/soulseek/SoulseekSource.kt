@@ -25,7 +25,7 @@ private class SoulseekSource : BaseRelaySource() {
     @Volatile private var username = ""
     @Volatile private var password = ""
     @Volatile private var maxResults = DEFAULT_MAX_RESULTS
-    @Volatile private var format = FORMAT_ANY
+    @Volatile private var audioQuality: String? = null
     @Volatile private var spoolFolder = ""
     @Volatile private var engine: SoulseekEngine? = null
 
@@ -46,13 +46,6 @@ private class SoulseekSource : BaseRelaySource() {
             listOf("25", "50", "75", "100"),
         ),
         RelaySourceSetting(
-            "format",
-            "Preferred format",
-            RelaySourceSetting.Type.CHOICE,
-            FORMAT_ANY,
-            listOf(FORMAT_ANY, FORMAT_MP3, FORMAT_FLAC),
-        ),
-        RelaySourceSetting(
             "spool-folder",
             "Spool folder (optional)",
             RelaySourceSetting.Type.TEXT,
@@ -64,11 +57,6 @@ private class SoulseekSource : BaseRelaySource() {
         val newUser = values["username"]?.trim().orEmpty().take(64)
         val newPassword = values["password"]?.trim().orEmpty().take(128)
         val newMax = values["max-results"]?.toIntOrNull()?.takeIf { it in 1..100 } ?: DEFAULT_MAX_RESULTS
-        val newFormat = when (values["format"]) {
-            FORMAT_MP3 -> FORMAT_MP3
-            FORMAT_FLAC -> FORMAT_FLAC
-            else -> FORMAT_ANY
-        }
         if (newUser != username || newPassword != password) {
             synchronized(this) {
                 engine?.reset()
@@ -78,8 +66,15 @@ private class SoulseekSource : BaseRelaySource() {
         username = newUser
         password = newPassword
         maxResults = newMax
-        format = newFormat
         spoolFolder = values["spool-folder"]?.trim().orEmpty().take(MAX_SPOOL_FOLDER_CHARS)
+    }
+
+    override fun applyQuality(quality: String) {
+        audioQuality = when (quality) {
+            RelaySourceApi.QUALITY_MEDIUM -> RelaySourceApi.QUALITY_MEDIUM
+            RelaySourceApi.QUALITY_LOW -> RelaySourceApi.QUALITY_LOW
+            else -> RelaySourceApi.QUALITY_HIGH
+        }
     }
 
     override fun search(query: String, page: Int): RelaySourcePage {
@@ -93,7 +88,7 @@ private class SoulseekSource : BaseRelaySource() {
         require(term.length <= MAX_QUERY) { "The search is too long." }
         val engine = engine()
         val budget = if (engine.isConnected()) SEARCH_BUDGET_MS else SEARCH_COLD_BUDGET_MS
-        val files = engine.search(term, budget, format)
+        val files = engine.search(term, budget, audioQuality)
         val tracks = files.take(maxResults).mapNotNull(::toTrack)
         return RelaySourcePage(tracks, false)
     }

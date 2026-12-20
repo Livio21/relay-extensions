@@ -63,6 +63,7 @@ internal fun createTidalAccountSpec(
 
 private class TidalSource : BaseRelaySource() {
     @Volatile private var accessToken: String? = null
+    @Volatile private var audioQuality = RelaySourceApi.QUALITY_HIGH
     @Volatile private var countryOverride = ""
     @Volatile private var userInfo: TidalUserInfo? = null
     private val requestGate = TidalRequestGate()
@@ -126,7 +127,15 @@ private class TidalSource : BaseRelaySource() {
     }
 
     override fun resolveStreamUrl(trackId: String): String {
-        return resolveTidalStreamUrl(trackId, ::fetchJson)
+        return resolveTidalStreamUrl(trackId, audioQuality, ::fetchJson)
+    }
+
+    override fun applyQuality(quality: String) {
+        audioQuality = when (quality) {
+            RelaySourceApi.QUALITY_MEDIUM -> RelaySourceApi.QUALITY_MEDIUM
+            RelaySourceApi.QUALITY_LOW -> RelaySourceApi.QUALITY_LOW
+            else -> RelaySourceApi.QUALITY_HIGH
+        }
     }
 
     override fun getMediaRequestHeaders(): Map<String, String> = mapOf(
@@ -208,16 +217,20 @@ private class TidalSource : BaseRelaySource() {
     }
 }
 
-internal fun resolveTidalStreamUrl(trackId: String, getJson: (String) -> String): String {
+internal fun resolveTidalStreamUrl(
+    trackId: String,
+    quality: String = RelaySourceApi.QUALITY_HIGH,
+    getJson: (String) -> String,
+): String {
     val id = requireTidalTrackId(trackId)
     var lastProblem: String? = null
-    for (quality in STREAM_QUALITIES) {
+    for (streamQuality in tidalQualityOrder(quality)) {
         try {
             val json = getJson(
                 tidalUrl(
                     "$API_V1/tracks/$id/playbackinfo",
                     listOf(
-                        "audioquality" to quality,
+                        "audioquality" to streamQuality,
                         "playbackmode" to "STREAM",
                         "assetpresentation" to "FULL",
                         "immersiveaudio" to "false",
@@ -495,5 +508,10 @@ private const val MAX_RESPONSE_CHARS = 2_000_000
 private const val CONNECT_TIMEOUT_MS = 10_000
 private const val READ_TIMEOUT_MS = 15_000
 private const val USER_AGENT = "okhttp/5.3.2"
-private val STREAM_QUALITIES = listOf("LOSSLESS", "HIGH")
+/** Preferred Tidal tier first, then the nearest remaining tiers; unknown values keep the old best-first order. */
+internal fun tidalQualityOrder(quality: String): List<String> = when (quality) {
+    RelaySourceApi.QUALITY_MEDIUM -> listOf("HIGH", "LOSSLESS", "LOW")
+    RelaySourceApi.QUALITY_LOW -> listOf("LOW", "HIGH", "LOSSLESS")
+    else -> listOf("LOSSLESS", "HIGH", "LOW")
+}
 private val COVER_ID_PATTERN = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
