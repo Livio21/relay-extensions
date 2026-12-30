@@ -2,6 +2,8 @@
 
 This repository is a signed Relay source catalog of Android music source extensions.
 
+[![Add to Relay](docs/add-to-relay.svg)](https://livio21.github.io/relay-extensions/)
+
 ## Add it to Relay
 
 On the phone that has Relay installed, open **[the install page](https://livio21.github.io/relay-extensions/)** and press **Add to Relay**. Relay fetches the descriptor and shows its signing-key fingerprint; nothing is trusted, installed, or enabled until you accept it.
